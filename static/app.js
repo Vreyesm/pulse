@@ -29,7 +29,7 @@ function render(){const m=data.current;set('side-host',m.hostname);set('machine-
  set('disk-read',rate(m.disk_io.read));set('disk-write',rate(m.disk_io.write));set('swap',m.swap.total?`${bytes(m.swap.used)} / ${bytes(m.swap.total)}`:'No configurada');set('cpu-model',m.cpu_model);$('cores').innerHTML=m.per_cpu.map((v,i)=>`<div><div class="core-title"><span>CPU ${String(i).padStart(2,'0')}</span><b>${pct(v)}</b></div><div class="bar"><i style="width:${v}%;background:${v>85?'#eead7b':'#c4f480'}"></i></div></div>`).join('');$('temperatures').innerHTML=m.temperatures.length?m.temperatures.map(t=>`<span class="temperature">${esc(t.name)}<b style="color:${t.high&&t.value>=t.high?'#eead7b':'inherit'}">${t.value.toFixed(0)} °C</b></span>`).join(''):'El hardware no reporta temperaturas';set('process-count',m.process_count);renderIntegrations();renderProcesses();draw();set('sample-status',`Última muestra ${new Date(m.timestamp*1000).toLocaleTimeString('es-CL')} · cada 2 s`);
 }
 async function poll(){if(!paused){try{const response=await fetch('/api/metrics',{cache:'no-store',signal:AbortSignal.timeout(7000)});if(!response.ok)throw new Error('Sin muestra válida');const next=await response.json();if(!next.current||Date.now()/1000-next.current.timestamp>12)throw new Error('Métricas desactualizadas');if(!paused){data=next;render();$('error').hidden=true;set('connection','● En vivo');$('connection').classList.remove('offline');}}catch(e){if(!paused){set('connection','● Sin conexión');$('connection').classList.add('offline');$('error').hidden=false;set('error','No se puede actualizar el monitor. Se conservan las últimas métricas; reintentando automáticamente.');}}}setTimeout(poll,2000);}
-$('pause').addEventListener('click',()=>{paused=!paused;set('pause',paused?'▶ Reanudar':'Ⅱ Pausar');set('connection',paused?'● En pausa':'● Reconectando');$('connection').classList.toggle('offline',paused);});document.querySelectorAll('[data-range]').forEach(button=>button.addEventListener('click',()=>{range=Number(button.dataset.range);document.querySelectorAll('[data-range]').forEach(b=>b.classList.toggle('selected',b===button));draw();}));$('process-search').addEventListener('input',renderProcesses);$('process-sort').addEventListener('change',renderProcesses);document.querySelectorAll('.nav').forEach(link=>link.addEventListener('click',()=>{document.querySelectorAll('.nav').forEach(a=>a.classList.toggle('active',a===link));}));new ResizeObserver(draw).observe($('activity-chart'));setInterval(()=>set('clock',new Date().toLocaleTimeString('es-CL',{hour12:false})),1000);poll();
+$('pause').addEventListener('click',()=>{paused=!paused;set('pause',paused?'▶ Reanudar':'Ⅱ Pausar');set('connection',paused?'● En pausa':'● Reconectando');$('connection').classList.toggle('offline',paused);});document.querySelectorAll('[data-range]').forEach(button=>button.addEventListener('click',()=>{range=Number(button.dataset.range);document.querySelectorAll('[data-range]').forEach(b=>b.classList.toggle('selected',b===button));draw();}));$('process-search').addEventListener('input',renderProcesses);$('process-sort').addEventListener('change',renderProcesses);new ResizeObserver(draw).observe($('activity-chart'));setInterval(()=>set('clock',new Date().toLocaleTimeString('es-CL',{hour12:false})),1000);poll();
 
 function relativeTime(timestamp){if(!timestamp)return 'Sin actividad registrada';const seconds=Math.max(0,Math.floor(Date.now()/1000-timestamp));if(seconds<60)return `hace ${seconds} s`;if(seconds<3600)return `hace ${Math.floor(seconds/60)} min`;if(seconds<86400)return `hace ${Math.floor(seconds/3600)} h`;return `hace ${Math.floor(seconds/86400)} días`;}
 const number=n=>Number(n||0).toLocaleString('es-CL');
@@ -93,3 +93,26 @@ function dockerLine(id,points,key,start,end,max){
  canvas.onmousemove=event=>{const t=start+Math.max(0,Math.min(1,(event.clientX-canvas.getBoundingClientRect().left)/w))*(end-start);const closest=points.reduce((best,p)=>!best||Math.abs(p.timestamp-t)<Math.abs(best.timestamp-t)?p:best,null);canvas.title=closest&&Math.abs(closest.timestamp-t)<15?`${new Date(closest.timestamp*1000).toLocaleTimeString('es-CL')} · ${key==='cpu'?'CPU':'Memoria'}: ${closest[key]==null?'sin datos':key==='cpu'?pct(closest[key]):bytes(closest[key])}`:'Sin muestras en este momento';};
 }
 document.querySelectorAll('[data-docker-range]').forEach(button=>button.addEventListener('click',()=>{dockerRange=Number(button.dataset.dockerRange);document.querySelectorAll('[data-docker-range]').forEach(b=>b.classList.toggle('selected',b===button));drawDockerHistory();}));
+
+const navigationSections=Array.from(document.querySelectorAll('.nav'),link=>({link,section:$(link.hash.slice(1))}));
+function syncNavigation(){
+ const root=document.documentElement;
+ const offset=parseFloat(getComputedStyle(root).scrollPaddingTop)||0;
+ let active=navigationSections[0];
+ for(const entry of navigationSections){
+  if(entry.section.getBoundingClientRect().top<=offset+1)active=entry;
+ }
+ const maxScroll=root.scrollHeight-root.clientHeight;
+ if(maxScroll>0&&window.scrollY>=maxScroll-1)active=navigationSections.at(-1);
+ for(const entry of navigationSections){
+  const selected=entry===active;
+  entry.link.classList.toggle('active',selected);
+  if(selected)entry.link.setAttribute('aria-current','location');
+  else entry.link.removeAttribute('aria-current');
+ }
+}
+window.addEventListener('scroll',syncNavigation,{passive:true});
+window.addEventListener('resize',syncNavigation);
+const navigationObserver=new ResizeObserver(syncNavigation);
+for(const {section} of navigationSections)navigationObserver.observe(section);
+syncNavigation();
