@@ -1,0 +1,41 @@
+# Local configuration and credentials
+.local/
+.env*
+!.env.example
+*.local
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.jks
+secrets/
+credentials*
+*.service
+!machine-monitor.service.example
+!pulse-docker.service
+
+# Runtime data and diagnostics
+*.db*
+*.sqlite*
+*.log*
+*.json
+*.bak
+*.swp
+*.har
+*.zip
+*.tar*
+*.png
+*.jpg
+*.webp
+
+# Python and editors
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+.idea/
+.vscode/
+.DS_Store

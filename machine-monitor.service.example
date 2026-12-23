@@ -1,0 +1,15 @@
+[Unit]
+Description=Pulse - monitor de la máquina
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/pulse
+ExecStart=%h/pulse/.venv/bin/python server.py --host 127.0.0.1 --port 8765
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+UMask=0077
+
+[Install]
+WantedBy=default.target
